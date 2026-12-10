@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Cuaca terkini, prakiraan lima hari, dan peta cuaca interaktif untuk Indonesia dan dunia.">
+  <meta name="theme-color" content="#ffd600">
+  <title>CUACA.BRUTAL — Prakiraan Indonesia &amp; Global</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/leaflet.css">
+  <link rel="stylesheet" href="styles.css">
+  <script src="assets/leaflet.js" defer></script>
+  <script src="weather-animation.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="location-tools.js" defer></script>
+  <script src="comparison.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Lewati ke konten</a>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="./"><span class="brand-icon" data-icon="bolt"></span>CUACA<span class="brand-dot">.</span>BRUTAL</a>
+      <nav aria-label="Navigasi utama">
+        <a href="#main" class="nav-current">Dashboard</a>
+        <a href="#radar">Peta cuaca</a>
+        <a href="#comparison">Bandingkan</a>
+      </nav>
+      <span class="source-status" id="source-status" role="status"><span></span><b>MEMUAT DATA</b></span>
+    </div>
+  </header>
+  <div class="telemetry">
+    <div class="shell telemetry-inner">
+      <span class="telemetry-label"><span data-icon="radar"></span> Telemetri</span>
+      <div class="telemetry-window" id="telemetry-window">
+        <div class="telemetry-track" id="telemetry-track">
+          <span id="telemetry-reading">Memuat cuaca…</span><span id="telemetry-repeat" aria-hidden="true"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <main class="shell" id="main">
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <div class="eyebrow"><span data-icon="globe"></span> INDONESIA / GLOBAL</div>
+        <h1 id="page-title">CUACA HARI INI<span>.</span></h1>
+        <p>Pantau kondisi terkini, jelajahi peta, dan lihat prakiraan kotamu.</p>
+      </div>
+      <div class="intro-date"><span data-icon="calendar"></span><time id="local-date"></time></div>
+    </section>
+    <section class="panel search-panel" aria-label="Pilih lokasi dan satuan suhu">
+      <form id="search-form" role="search">
+        <label class="sr-only" for="query">Nama kota atau kode pos</label>
+        <div class="search-field"><span data-icon="search"></span><input id="query" name="q" type="search" placeholder="Cari kota atau kode pos" minlength="2" maxlength="100" required autocomplete="off" aria-controls="search-results"></div>
+        <button class="search-submit" type="submit">Cari lokasi</button>
+        <div class="search-results" id="search-results" hidden></div>
+      </form>
+      <div class="unit-group" role="group" aria-label="Satuan suhu">
+        <button type="button" data-unit="C" aria-pressed="true">°C</button>
+        <button type="button" data-unit="F" aria-pressed="false">°F</button>
+      </div>
+      <div class="quick-row"><span class="mono">PILIH CEPAT</span><div id="quick-cities" class="quick-cities"></div></div>
+      <div class="location-tools">
+        <button id="gps-button" class="gps-button" type="button" aria-describedby="gps-help"><span data-icon="target"></span><span id="gps-label">Gunakan GPS</span></button>
+        <a class="mobile-compare-link" href="#comparison">Bandingkan dua kota</a>
+        <span class="sr-only" id="gps-help">Koordinat perkiraan dikirim ke Open-Meteo untuk mengambil cuaca.</span>
+        <p id="gps-status" class="location-status" role="status" hidden></p>
+      </div>
+      <div class="favorites-row">
+        <span class="mono"><span data-icon="star"></span> FAVORIT</span>
+        <div class="favorites-list" id="favorites-list" aria-label="Lokasi favorit"></div>
+        <span id="favorites-status" class="sr-only" role="status"></span>
+      </div>
+    </section>
+    <div class="dashboard">
+      <section class="panel current" id="current-panel" aria-labelledby="city-name" aria-busy="true">
+        <div class="current-head">
+          <div class="eyebrow"><span data-icon="pin"></span><span id="city-region">INDONESIA / JAWA TIMUR</span></div>
+          <div class="current-actions"><span class="current-tag"><i></i> SAAT INI</span><button id="favorite-current" type="button" title="Favoritkan lokasi ini" aria-label="Favoritkan lokasi ini" aria-pressed="false"><span data-icon="star"></span></button></div>
+        </div>
+        <h2 id="city-name">Surabaya</h2>
+        <div class="coordinates mono" id="coordinates">7,26° LS / 112,75° BT</div>
+        <div id="custom-animation-stage" class="animation-stage" role="img" aria-label="Animasi cuaca">
+          <span class="stage-grid" aria-hidden="true"></span>
+          <canvas id="weather-canvas" aria-hidden="true"></canvas>
+          <div id="custom-animation-content" aria-hidden="true" hidden></div>
+          <span id="animation-label" class="animation-label mono" aria-hidden="true"></span>
+        </div>
+        <div class="animation-options" role="group" aria-label="Uji animasi cuaca">
+          <button data-animation="sunny" title="Uji animasi cerah" aria-label="Uji animasi cerah" aria-pressed="false"><span data-icon="sun"></span></button>
+          <button data-animation="cloudy" title="Uji animasi berawan" aria-label="Uji animasi berawan" aria-pressed="false"><span data-icon="cloud"></span></button>
+          <button data-animation="rain" title="Uji animasi hujan" aria-label="Uji animasi hujan" aria-pressed="false"><span data-icon="rain"></span></button>
+          <button data-animation="storm" title="Uji animasi badai" aria-label="Uji animasi badai" aria-pressed="false"><span data-icon="storm"></span></button>
+          <button data-animation="snow" title="Uji animasi salju" aria-label="Uji animasi salju" aria-pressed="false"><span data-icon="snow"></span></button>
+          <button data-animation="windy" title="Uji animasi berangin" aria-label="Uji animasi berangin" aria-pressed="false"><span data-icon="wind"></span></button>
+          <button id="reset-animation" class="reset-animation" hidden>Otomatis</button>
+        </div>
+        <div class="animation-toolbar">
+          <button id="motion-toggle" type="button" aria-label="Putar animasi" aria-pressed="true"><span id="motion-symbol" aria-hidden="true">▶</span> <span id="motion-state" aria-hidden="true">ON</span></button>
+          <div class="animation-speeds" role="group" aria-label="Kecepatan animasi">
+            <button type="button" data-speed="0.5" aria-pressed="false">0.5×</button>
+            <button type="button" data-speed="1" aria-pressed="true">1×</button>
+            <button type="button" data-speed="2" aria-pressed="false">2×</button>
+          </div>
+          <button id="open-animation-hook" type="button" aria-haspopup="dialog" aria-label="Buka panel animasi kustom"><span aria-hidden="true">&lt;/&gt;</span> Hook</button>
+        </div>
+        <div class="temperature-row">
+          <div class="temperature" id="temperature">—</div>
+          <div class="condition"><strong id="condition">Memuat cuaca</strong><span id="feels-like">Terasa —</span></div>
+        </div>
+        <dl class="metrics">
+          <div><dt><span data-icon="drop"></span> Kelembapan</dt><dd id="humidity">—</dd></div>
+          <div><dt><span data-icon="wind"></span> Angin</dt><dd id="wind">—</dd></div>
+          <div><dt><span data-icon="sun"></span> Indeks UV</dt><dd id="uv">—</dd></div>
+          <div><dt><span data-icon="gauge"></span> Tekanan</dt><dd id="pressure">—</dd></div>
+        </dl>
+        <p class="weather-note mono" id="weather-note" aria-live="polite"></p>
+        <button id="retry-weather" type="button" hidden>Coba muat ulang</button>
+      </section>
+      <section class="panel radar" id="radar" aria-labelledby="radar-title">
+        <div class="panel-head"><div class="section-icon" data-icon="radar"></div><div><h2 id="radar-title">PETA CUACA</h2><p>Visualisasi prakiraan di lokasi terpilih</p></div></div>
+        <div class="layer-row" role="group" aria-label="Lapisan prakiraan">
+          <button data-layer="temperature" aria-pressed="true"><span data-icon="thermometer"></span> Suhu</button>
+          <button data-layer="rain" aria-pressed="false"><span data-icon="rain"></span> Curah hujan</button>
+          <button data-layer="wind" aria-pressed="false"><span data-icon="wind"></span> Angin</button>
+        </div>
+        <div class="map-frame">
+          <div id="map" aria-label="Peta interaktif lokasi prakiraan"></div>
+          <div class="map-badge mono"><span data-icon="pin"></span><span id="map-location">Surabaya</span></div>
+          <div class="map-controls" role="group" aria-label="Kontrol peta">
+            <button id="zoom-in" aria-label="Perbesar peta" title="Perbesar peta">+</button>
+            <button id="zoom-out" aria-label="Perkecil peta" title="Perkecil peta">−</button>
+            <button id="recenter" aria-label="Pusatkan peta" title="Pusatkan peta"><span data-icon="target"></span></button>
+          </div>
+          <div class="legend"><div id="legend-title" class="mono">SUHU (°C)</div><div id="legend-bar"></div><div id="legend-labels" class="mono"></div></div>
+        </div>
+        <div class="timeline">
+          <div class="timeline-head"><div><span data-icon="clock"></span><label for="hours">Linimasa prakiraan</label></div><output id="hour-value" for="hours">+0 JAM</output></div>
+          <input id="hours" type="range" min="0" max="24" value="0" step="1">
+          <div class="ticks" aria-label="Lompat ke jam prakiraan">
+            <button data-hour="0" aria-pressed="true">Sekarang</button><button data-hour="3">+3J</button><button data-hour="6">+6J</button><button data-hour="12">+12J</button><button data-hour="24">+24J</button>
+          </div>
+          <p class="timeline-detail mono" id="timeline-detail" aria-live="polite">Memuat prakiraan…</p>
+        </div>
+      </section>
+    </div>
+    <section class="forecast-section" aria-labelledby="forecast-title">
+      <div class="forecast-heading"><div class="section-icon" data-icon="calendar"></div><div><h2 id="forecast-title">PRAKIRAAN 5 HARI</h2><p id="forecast-location">Surabaya · Waktu setempat</p></div></div>
+      <div class="forecast-grid" id="forecast-grid" aria-live="polite"><p>Memuat prakiraan…</p></div>
+    </section>
+    <section class="comparison-section" id="comparison" aria-labelledby="comparison-title">
+      <div class="forecast-heading"><div class="section-icon" data-icon="compare"></div><div><h2 id="comparison-title">BANDINGKAN DUA KOTA</h2><p>Cuaca saat ini dan tren hingga 24 jam.</p></div></div>
+      <div class="comparison-cards">
+        <article class="panel comparison-card" data-compare-card="0" aria-label="Kota pertama"></article>
+        <article class="panel comparison-card" data-compare-card="1" aria-label="Kota kedua"></article>
+      </div>
+      <div class="panel comparison-trends">
+        <div class="trend-heading">
+          <div><h3>TREN PER 3 JAM</h3><p>Jam dihitung dari waktu pembaruan masing-masing kota.</p></div>
+          <div class="trend-toggle" role="group" aria-label="Variabel tren">
+            <button type="button" data-trend="temperature" aria-pressed="true" aria-controls="trend-chart"><span data-icon="thermometer"></span> Suhu</button>
+            <button type="button" data-trend="rain" aria-pressed="false" aria-controls="trend-chart"><span data-icon="rain"></span> Hujan</button>
+          </div>
+        </div>
+        <div id="trend-legend" class="trend-legend"></div>
+        <div id="trend-chart"></div>
+        <details id="trend-details" hidden><summary>Lihat tabel data</summary><div id="trend-table" class="trend-table"></div></details>
+      </div>
+    </section>
+    <footer><span class="mono">CUACA.BRUTAL / INDONESIA &amp; GLOBAL</span><span>Data cuaca: <a href="https://open-meteo.com/">Open-Meteo</a></span></footer>
+  </main>
+  <dialog id="animation-hook" aria-labelledby="hook-title" class="hook-dialog">
+    <div class="hook-header">
+      <h2 id="hook-title">ANIMASI KUSTOM</h2>
+      <form method="dialog"><button type="submit" aria-label="Tutup panel animasi kustom">×</button></form>
+    </div>
+    <form id="hook-form" class="hook-body">
+      <p>Tempel HTML atau SVG untuk ditampilkan di panggung cuaca. Skrip di dalam pratinjau dinonaktifkan.</p>
+      <label for="hook-markup">Kode HTML / SVG</label>
+      <textarea id="hook-markup" rows="6" maxlength="50000" required spellcheck="false" placeholder="&lt;svg viewBox=&quot;0 0 120 80&quot;&gt;…&lt;/svg&gt;"></textarea>
+      <p class="hook-hint">Untuk Lottie, Rive, atau Three.js, panggil <code>window.mountCustomWeatherAnim(fn)</code> dari kode aplikasi.</p>
+      <div class="hook-actions"><button class="hook-apply" type="submit">Pasang pratinjau</button><button id="clear-animation-hook" type="button">Pakai animasi bawaan</button></div>
+    </form>
+  </dialog>
+  <dialog id="compare-picker" aria-labelledby="compare-picker-title" class="hook-dialog compare-picker">
+    <div class="hook-header">
+      <h2 id="compare-picker-title">PILIH KOTA</h2>
+      <form method="dialog"><button type="submit" aria-label="Tutup pemilih kota">×</button></form>
+    </div>
+    <div class="hook-body">
+      <form id="compare-search" role="search">
+        <label for="compare-query">Cari kota pembanding</label>
+        <div class="compare-search-row"><input id="compare-query" type="search" minlength="2" maxlength="100" required placeholder="Nama kota atau kode pos" autocomplete="off"><button type="submit">Cari</button></div>
+      </form>
+      <p id="compare-picker-status" class="picker-status" role="status" hidden></p>
+      <div id="compare-options" class="compare-options"></div>
+    </div>
+  </dialog>
+</body>
+</html>
